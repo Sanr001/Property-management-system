@@ -1,4 +1,5 @@
 import json
+import math
 import os
 import sqlite3
 import uuid
@@ -63,6 +64,42 @@ RESOURCE_CONFIG = {
         },
         "label": "Payment",
         "name_field": "tenant_name",
+    },
+    "utilities": {
+        "fields": [
+            "property_name",
+            "unit_number",
+            "tenant_name",
+            "utility_type",
+            "billing_month",
+            "previous_reading",
+            "current_reading",
+            "consumption",
+            "rate_per_unit",
+            "amount",
+            "status",
+            "method",
+            "payment_date",
+        ],
+        "required": [
+            "property_name",
+            "unit_number",
+            "tenant_name",
+            "utility_type",
+            "billing_month",
+            "previous_reading",
+            "current_reading",
+            "rate_per_unit",
+        ],
+        "defaults": {
+            "consumption": 0,
+            "amount": 0,
+            "status": "Pending",
+            "method": "",
+            "payment_date": "",
+        },
+        "label": "Utility Bill",
+        "name_field": "utility_type",
     },
     "staff": {
         "fields": ["name", "role", "specialty", "phone", "email", "assigned_property", "status"],
@@ -185,6 +222,24 @@ def init_db():
                 created_at TEXT NOT NULL
             );
 
+            CREATE TABLE IF NOT EXISTS utilities (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                property_name TEXT NOT NULL,
+                unit_number TEXT NOT NULL,
+                tenant_name TEXT NOT NULL,
+                utility_type TEXT NOT NULL,
+                billing_month TEXT NOT NULL,
+                previous_reading REAL NOT NULL DEFAULT 0,
+                current_reading REAL NOT NULL DEFAULT 0,
+                consumption REAL NOT NULL DEFAULT 0,
+                rate_per_unit REAL NOT NULL DEFAULT 0,
+                amount REAL NOT NULL DEFAULT 0,
+                status TEXT NOT NULL DEFAULT 'Pending',
+                method TEXT NOT NULL DEFAULT '',
+                payment_date TEXT DEFAULT '',
+                created_at TEXT NOT NULL
+            );
+
             CREATE TABLE IF NOT EXISTS staff (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 name TEXT NOT NULL,
@@ -279,6 +334,14 @@ def seed_data(conn):
     )
 
     conn.executemany(
+        "INSERT INTO utilities (property_name, unit_number, tenant_name, utility_type, billing_month, previous_reading, current_reading, consumption, rate_per_unit, amount, status, method, payment_date, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        [
+            ("Green View Apartment", "A-201", "Rahim Ahmed", "Electricity", "December 2026", 1020, 1185, 165, 10.5, 1732.5, "Paid", "bKash", today, ts),
+            ("Lake View Residence", "B-104", "Karim Hasan", "Water", "December 2026", 320, 336, 16, 45, 720, "Pending", "", "", ts),
+        ],
+    )
+
+    conn.executemany(
         "INSERT INTO staff (name, role, specialty, phone, email, assigned_property, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
         [
             ("Kamal Uddin", "Technician", "Plumbing & Water", "01755-112233", "kamal.tech@tenanthub.local", "Green View Apartment", "Busy", ts),
@@ -312,6 +375,53 @@ def seed_data(conn):
             ("Technician Assigned", "Assigned Kamal Uddin to Kitchen Pipe Leak at Green View Apartment.", ts),
         ],
     )
+
+
+def normalize_utility_record(record):
+    for field in RESOURCE_CONFIG["utilities"]["required"]:
+        if record.get(field) is None or str(record[field]).strip() == "":
+            return f"Field '{field}' is required"
+
+    utility_types = {"Electricity", "Water", "Gas", "Internet", "Other"}
+    if record.get("utility_type") not in utility_types:
+        return "Select a valid utility type"
+
+    if record.get("status", "Pending") not in {"Pending", "Paid"}:
+        return "Utility bill status must be Pending or Paid"
+
+    try:
+        previous = float(record["previous_reading"])
+        current = float(record["current_reading"])
+        rate = float(record["rate_per_unit"])
+    except (TypeError, ValueError):
+        return "Meter readings and rate must be valid numbers"
+
+    if not all(math.isfinite(value) for value in (previous, current, rate)):
+        return "Meter readings and rate must be finite numbers"
+    if previous < 0 or current < 0 or rate < 0:
+        return "Meter readings and rate cannot be negative"
+    if current < previous:
+        return "Current meter reading cannot be less than the previous reading"
+
+    payment_date = str(record.get("payment_date") or "").strip()
+    if payment_date:
+        try:
+            datetime.strptime(payment_date, "%Y-%m-%d")
+        except ValueError:
+            return "Payment date must be a valid date"
+    elif record.get("status") == "Paid":
+        payment_date = today_str()
+
+    consumption = round(current - previous, 3)
+    record["previous_reading"] = previous
+    record["current_reading"] = current
+    record["consumption"] = consumption
+    record["rate_per_unit"] = rate
+    record["amount"] = round(consumption * rate, 2)
+    record["status"] = record.get("status") or "Pending"
+    record["method"] = str(record.get("method") or "")
+    record["payment_date"] = payment_date
+    return None
 
 
 class PropertyAPIHandler(SimpleHTTPRequestHandler):
@@ -463,7 +573,7 @@ class PropertyAPIHandler(SimpleHTTPRequestHandler):
                         "role": "Tenant",
                         "login_type": "tenant",
                         "property_name": tenant["property_name"],
-                        "permissions": ["maintenance", "notices"],
+                        "permissions": ["utilities", "maintenance", "notices"],
                     },
                 },
             )
@@ -488,6 +598,7 @@ class PropertyAPIHandler(SimpleHTTPRequestHandler):
                         "tenants",
                         "tenancies",
                         "payments",
+                        "utilities",
                         "maintenance",
                         "staff",
                         "notices",
@@ -552,6 +663,10 @@ class PropertyAPIHandler(SimpleHTTPRequestHandler):
 
         if resource == "payments" and not record.get("payment_date"):
             record["payment_date"] = today_str()
+        if resource == "utilities":
+            error = normalize_utility_record(record)
+            if error:
+                return self.send_json(400, {"error": error})
 
         record["created_at"] = now_str()
 
@@ -582,13 +697,25 @@ class PropertyAPIHandler(SimpleHTTPRequestHandler):
                     continue
                 updates[field] = data[field]
 
-        if not updates:
-            return self.send_json(400, {"error": "No valid fields provided for update"})
-
         with get_db() as conn:
             existing = conn.execute(f"SELECT * FROM {resource} WHERE id = ?", (item_id,)).fetchone()
             if not existing:
                 return self.send_json(404, {"error": f"{cfg['label']} not found"})
+
+            if resource == "utilities":
+                merged = dict(existing)
+                merged.update(updates)
+                error = normalize_utility_record(merged)
+                if error:
+                    return self.send_json(400, {"error": error})
+                updates = {
+                    field: merged[field]
+                    for field in cfg["fields"]
+                    if field in merged and merged[field] != existing[field]
+                }
+
+            if not updates:
+                return self.send_json(400, {"error": "No valid fields provided for update"})
 
             set_clause = ", ".join(f"{k} = ?" for k in updates.keys())
             conn.execute(

@@ -44,7 +44,7 @@
             <!-- TENANT LOGIN FORM -->
             <div id="tenantLoginPanel" class="login-panel hidden">
                 <h2>Tenant Portal Sign In</h2>
-                <p>Sign in to view notices and submit maintenance requests</p>
+                <p>Sign in to view your utility bills and notices, and submit maintenance requests</p>
 
                 <form id="tenantLoginForm">
                     <label for="tenantEmail">Tenant Email</label>
@@ -97,6 +97,10 @@
 
                 <button class="nav-link" data-page="payments">
                     <span>৳</span> Payments
+                </button>
+
+                <button class="nav-link" data-page="utilities">
+                    <span>⚡</span> Utilities
                 </button>
 
                 <button class="nav-link" data-page="maintenance">
@@ -373,6 +377,79 @@
                             </thead>
                             <tbody id="paymentsTableBody">
                                 <tr><td colspan="8">Loading payments...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+            </section>
+
+            <!-- UTILITY MANAGEMENT -->
+            <section class="page" id="utilities">
+
+                <div class="page-heading">
+                    <div>
+                        <h1>Utility Management</h1>
+                        <p>Record meter readings, calculate bills, and track utility payments.</p>
+                    </div>
+                    <button class="primary-btn" id="addUtilityBillBtn">+ Add Utility Bill</button>
+                </div>
+
+                <div class="dashboard-cards">
+                    <div class="stat-card">
+                        <p>Total Billed</p>
+                        <h2 id="utilityStatBilled">Tk 0</h2>
+                        <small>All recorded utility bills</small>
+                    </div>
+                    <div class="stat-card">
+                        <p>Paid</p>
+                        <h2 id="utilityStatPaid">Tk 0</h2>
+                        <small>Completed utility payments</small>
+                    </div>
+                    <div class="stat-card">
+                        <p>Outstanding</p>
+                        <h2 id="utilityStatPending">Tk 0</h2>
+                        <small>Awaiting payment</small>
+                    </div>
+                    <div class="stat-card">
+                        <p>Utility Bills</p>
+                        <h2 id="utilityStatBillCount">0</h2>
+                        <small>Recorded consumption entries</small>
+                    </div>
+                </div>
+
+                <div class="content-card">
+                    <div class="card-header-row">
+                        <h2>Utility Bills &amp; Consumption History</h2>
+                        <div class="filter-bar">
+                            <select id="utilityTypeFilter" aria-label="Filter by utility type">
+                                <option value="ALL">All Utility Types</option>
+                                <option value="Electricity">Electricity</option>
+                                <option value="Water">Water</option>
+                                <option value="Gas">Gas</option>
+                                <option value="Internet">Internet</option>
+                                <option value="Other">Other</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="table-wrapper">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Utility</th>
+                                    <th>Property / Unit</th>
+                                    <th>Tenant</th>
+                                    <th>Billing Month</th>
+                                    <th>Meter Readings</th>
+                                    <th>Consumption</th>
+                                    <th>Rate / Unit</th>
+                                    <th>Bill Amount</th>
+                                    <th>Payment</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="utilitiesTableBody">
+                                <tr><td colspan="10" class="empty-msg">Loading utility bills...</td></tr>
                             </tbody>
                         </table>
                     </div>
