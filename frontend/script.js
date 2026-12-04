@@ -283,23 +283,23 @@ document.addEventListener("DOMContentLoaded", function () {
             return localApiFallback(endpoint, method, parsedBody);
         }
 
+        const isLocalHost = ["127.0.0.1", "localhost", ""].includes(window.location.hostname);
         const candidates = resolvedApiBase !== null
             ? [resolvedApiBase]
-            : ["", "http://127.0.0.1:8000", "http://127.0.0.1:8001"];
+            : (isLocalHost ? ["", "http://127.0.0.1:8000", "http://127.0.0.1:8001"] : [""]);
 
         for (const base of candidates) {
             try {
                 const response = await fetch(`${base}/api${endpoint}`, config);
-                // 405/404 on a static server (like VS Code Live Server) means no Python API there
-                if (response.status === 405 || response.status === 404) {
-                    const text = await response.text();
-                    try {
-                        const jsonErr = JSON.parse(text);
+                const contentType = response.headers.get("content-type") || "";
+
+                // 405/404 or non-JSON (e.g. Cloudflare Pages SPA fallback) means no Python API at this origin
+                if (response.status === 405 || response.status === 404 || !contentType.includes("application/json")) {
+                    if (contentType.includes("application/json")) {
+                        const jsonErr = await response.json().catch(() => ({}));
                         if (response.status === 404 && jsonErr.error) {
                             throw new Error(jsonErr.error);
                         }
-                    } catch (e) {
-                        if (e.message && !e.message.includes("JSON")) throw e;
                     }
                     continue;
                 }

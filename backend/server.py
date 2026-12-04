@@ -742,8 +742,8 @@ class PropertyAPIHandler(SimpleHTTPRequestHandler):
 
 def run(port=8000):
     init_db()
-    server = ThreadingHTTPServer(("127.0.0.1", port), PropertyAPIHandler)
-    print(f"TenantHub REST API & Web Server running at http://127.0.0.1:{port}")
+    server = ThreadingHTTPServer(("0.0.0.0", port), PropertyAPIHandler)
+    print(f"TenantHub REST API & Web Server running at http://0.0.0.0:{port} (local: http://127.0.0.1:{port})")
     try:
         server.serve_forever()
     except KeyboardInterrupt:
@@ -753,5 +753,11 @@ def run(port=8000):
 
 if __name__ == "__main__":
     import sys
-    port = int(sys.argv[1]) if len(sys.argv) > 1 and sys.argv[1].isdigit() else 8000
+    env_port = os.environ.get("PORT")
+    if len(sys.argv) > 1 and sys.argv[1].isdigit():
+        port = int(sys.argv[1])
+    elif env_port and env_port.isdigit():
+        port = int(env_port)
+    else:
+        port = 8000
     run(port=port)
