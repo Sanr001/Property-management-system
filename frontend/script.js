@@ -41,6 +41,7 @@ document.addEventListener("DOMContentLoaded", function () {
         tenants: [],
         tenancies: [],
         payments: [],
+        utilities: [],
         maintenance: [],
         staff: [],
         notices: [],
@@ -59,7 +60,9 @@ document.addEventListener("DOMContentLoaded", function () {
         const raw = localStorage.getItem(LOCAL_DB_KEY);
         if (raw) {
             try {
-                return JSON.parse(raw);
+                const db = JSON.parse(raw);
+                db.utilities = db.utilities || [];
+                return db;
             } catch (_) {}
         }
         const ts = new Date().toISOString().slice(0, 16).replace("T", " ");
@@ -86,6 +89,10 @@ document.addEventListener("DOMContentLoaded", function () {
                 { id: 2, tenant_id: 2, tenant_name: "Karim Hasan", property_name: "Lake View Residence", amount: 18000, payment_month: "December 2026", method: "Bank Transfer", status: "Paid", payment_date: today, created_at: ts },
                 { id: 3, tenant_id: 3, tenant_name: "Nusrat Jahan", property_name: "Maple Heights", amount: 22000, payment_month: "December 2026", method: "Cash", status: "Pending", payment_date: today, created_at: ts },
             ],
+            utilities: [
+                { id: 1, property_name: "Green View Apartment", unit_number: "A-201", tenant_name: "Rahim Ahmed", utility_type: "Electricity", billing_month: "December 2026", previous_reading: 1020, current_reading: 1185, consumption: 165, rate_per_unit: 10.5, amount: 1732.5, status: "Paid", method: "bKash", payment_date: today, created_at: ts },
+                { id: 2, property_name: "Lake View Residence", unit_number: "B-104", tenant_name: "Karim Hasan", utility_type: "Water", billing_month: "December 2026", previous_reading: 320, current_reading: 336, consumption: 16, rate_per_unit: 45, amount: 720, status: "Pending", method: "", payment_date: "", created_at: ts },
+            ],
             staff: [
                 { id: 1, name: "Kamal Uddin", role: "Technician", specialty: "Plumbing & Water", phone: "01755-112233", email: "kamal.tech@tenanthub.local", assigned_property: "Green View Apartment", status: "Busy", created_at: ts },
                 { id: 2, name: "Tariqul Islam", role: "Technician", specialty: "Electrical & HVAC", phone: "01855-445566", email: "tariq.tech@tenanthub.local", assigned_property: "Lake View Residence", status: "Available", created_at: ts },
@@ -110,6 +117,57 @@ document.addEventListener("DOMContentLoaded", function () {
 
     function saveLocalDb(db) {
         localStorage.setItem(LOCAL_DB_KEY, JSON.stringify(db));
+    }
+
+    function normalizeLocalUtility(record) {
+        const required = ["property_name", "unit_number", "tenant_name", "utility_type", "billing_month"];
+        if (required.some((field) => !String(record[field] ?? "").trim())) {
+            throw new Error("Complete all required utility bill fields.");
+        }
+        if (!["Electricity", "Water", "Gas", "Internet", "Other"].includes(record.utility_type)) {
+            throw new Error("Select a valid utility type.");
+        }
+        if (!["Pending", "Paid"].includes(record.status || "Pending")) {
+            throw new Error("Utility bill status must be Pending or Paid.");
+        }
+
+        const previous = Number(record.previous_reading);
+        const current = Number(record.current_reading);
+        const rate = Number(record.rate_per_unit);
+        if (![previous, current, rate].every(Number.isFinite)) {
+            throw new Error("Meter readings and rate must be valid numbers.");
+        }
+        if (previous < 0 || current < 0 || rate < 0) {
+            throw new Error("Meter readings and rate cannot be negative.");
+        }
+        if (current < previous) {
+            throw new Error("Current meter reading cannot be less than the previous reading.");
+        }
+
+        const paymentDate = String(record.payment_date || "");
+        if (paymentDate) {
+            const dateParts = paymentDate.split("-").map(Number);
+            const parsedDate = dateParts.length === 3
+                ? new Date(Date.UTC(dateParts[0], dateParts[1] - 1, dateParts[2]))
+                : null;
+            if (
+                !/^\d{4}-\d{2}-\d{2}$/.test(paymentDate) ||
+                !parsedDate ||
+                parsedDate.toISOString().slice(0, 10) !== paymentDate
+            ) {
+                throw new Error("Payment date must be a valid date.");
+            }
+        }
+        return {
+            ...record,
+            previous_reading: previous,
+            current_reading: current,
+            consumption: Number((current - previous).toFixed(3)),
+            rate_per_unit: rate,
+            amount: Number(((current - previous) * rate).toFixed(2)),
+            status: record.status || "Pending",
+            payment_date: paymentDate || (record.status === "Paid" ? new Date().toISOString().slice(0, 10) : ""),
+        };
     }
 
     function localApiFallback(endpoint, method = "GET", body = {}) {
@@ -144,7 +202,7 @@ document.addEventListener("DOMContentLoaded", function () {
                         role: "Tenant",
                         login_type: "tenant",
                         property_name: matched.property_name,
-                        permissions: ["maintenance", "notices"],
+                        permissions: ["utilities", "maintenance", "notices"],
                     },
                 };
             }
@@ -161,7 +219,7 @@ document.addEventListener("DOMContentLoaded", function () {
                     email: "sanr2001@gmail.com",
                     role: "Administrator",
                     login_type: "admin",
-                    permissions: ["dashboard", "properties", "tenants", "tenancies", "payments", "maintenance", "staff", "notices"],
+                    permissions: ["dashboard", "properties", "tenants", "tenancies", "payments", "utilities", "maintenance", "staff", "notices"],
                 },
             };
         }
@@ -185,7 +243,8 @@ document.addEventListener("DOMContentLoaded", function () {
 
         if (method === "GET") return id ? db[resource].find((r) => r.id === id) : db[resource];
         if (method === "POST") {
-            const item = { id: ++db.nextId, ...body, created_at: ts };
+            const prepared = resource === "utilities" ? normalizeLocalUtility(body) : body;
+            const item = { id: ++db.nextId, ...prepared, created_at: ts };
             db[resource].unshift(item);
             db.activities.unshift({ id: ++db.nextId, action: `${resource} Added`, details: `Created ${item.name || item.title || item.tenant_name || "#" + item.id}`, created_at: ts });
             saveLocalDb(db);
@@ -194,7 +253,8 @@ document.addEventListener("DOMContentLoaded", function () {
         if (method === "PUT" && id) {
             const idx = db[resource].findIndex((r) => r.id === id);
             if (idx === -1) throw new Error("Record not found");
-            db[resource][idx] = { ...db[resource][idx], ...body };
+            const updated = { ...db[resource][idx], ...body };
+            db[resource][idx] = resource === "utilities" ? normalizeLocalUtility(updated) : updated;
             db.activities.unshift({ id: ++db.nextId, action: `${resource} Updated`, details: `Updated #${id}`, created_at: ts });
             saveLocalDb(db);
             return db[resource][idx];
@@ -352,6 +412,7 @@ document.addEventListener("DOMContentLoaded", function () {
                             value="${escapeHtml(val)}"
                             placeholder="${escapeHtml(field.placeholder || "")}"
                             ${field.min !== undefined ? `min="${field.min}"` : ""}
+                            ${field.step !== undefined ? `step="${field.step}"` : ""}
                             ${reqAttr}
                         >
                     </div>
@@ -400,7 +461,7 @@ document.addEventListener("DOMContentLoaded", function () {
     // AUTHENTICATION & SESSION
     // ======================================
 
-    const TENANT_ALLOWED_PAGES = ["maintenance", "notices"];
+    const TENANT_ALLOWED_PAGES = ["utilities", "maintenance", "notices"];
 
     function isTenantUser() {
         return state.currentUser?.login_type === "tenant";
@@ -444,6 +505,7 @@ document.addEventListener("DOMContentLoaded", function () {
         if (addNoticeBtn) {
             addNoticeBtn.classList.toggle("hidden", tenantMode);
         }
+        document.getElementById("addUtilityBillBtn").classList.toggle("hidden", tenantMode);
     }
 
     async function enterApp(user) {
@@ -451,7 +513,7 @@ document.addEventListener("DOMContentLoaded", function () {
         loginPage.classList.add("hidden");
         app.classList.remove("hidden");
         await refreshAllData();
-        const defaultPage = isTenantUser() ? "maintenance" : "dashboard";
+        const defaultPage = isTenantUser() ? "utilities" : "dashboard";
         showPage(defaultPage);
     }
 
@@ -514,6 +576,7 @@ document.addEventListener("DOMContentLoaded", function () {
                 tenants,
                 tenancies,
                 payments,
+                utilities,
                 maintenance,
                 staff,
                 notices,
@@ -523,6 +586,7 @@ document.addEventListener("DOMContentLoaded", function () {
                 apiRequest("/tenants"),
                 apiRequest("/tenancies"),
                 apiRequest("/payments"),
+                apiRequest("/utilities"),
                 apiRequest("/maintenance"),
                 apiRequest("/staff"),
                 apiRequest("/notices"),
@@ -533,6 +597,7 @@ document.addEventListener("DOMContentLoaded", function () {
             state.tenants = tenants;
             state.tenancies = tenancies;
             state.payments = payments;
+            state.utilities = utilities;
             state.maintenance = maintenance;
             state.staff = staff;
             state.notices = notices;
@@ -549,6 +614,7 @@ document.addEventListener("DOMContentLoaded", function () {
         renderTenants();
         renderTenancies();
         renderPayments();
+        renderUtilities();
         renderMaintenance();
         renderStaff();
         renderNotices();
@@ -769,6 +835,75 @@ document.addEventListener("DOMContentLoaded", function () {
                 </tr>
             `
             )
+            .join("");
+    }
+
+    function renderUtilities() {
+        const tenantName = state.currentUser?.name;
+        const visibleRecords = state.utilities.filter(
+            (bill) => !isTenantUser() || bill.tenant_name === tenantName
+        );
+        const billed = visibleRecords.reduce((sum, bill) => sum + (Number(bill.amount) || 0), 0);
+        const paid = visibleRecords
+            .filter((bill) => bill.status === "Paid")
+            .reduce((sum, bill) => sum + (Number(bill.amount) || 0), 0);
+        const pending = visibleRecords
+            .filter((bill) => bill.status === "Pending")
+            .reduce((sum, bill) => sum + (Number(bill.amount) || 0), 0);
+        document.getElementById("utilityStatBilled").textContent = formatCurrency(billed);
+        document.getElementById("utilityStatPaid").textContent = formatCurrency(paid);
+        document.getElementById("utilityStatPending").textContent = formatCurrency(pending);
+        document.getElementById("utilityStatBillCount").textContent = String(visibleRecords.length);
+
+        const selectedType = document.getElementById("utilityTypeFilter").value;
+        const items = visibleRecords.filter((bill) => {
+            if (selectedType !== "ALL" && bill.utility_type !== selectedType) return false;
+            return matchesSearch(bill, [
+                "utility_type",
+                "property_name",
+                "unit_number",
+                "tenant_name",
+                "billing_month",
+                "status",
+                "method",
+            ]);
+        });
+        const tbody = document.getElementById("utilitiesTableBody");
+        if (items.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="10" class="empty-msg">No utility bills match your filter.</td></tr>`;
+            return;
+        }
+
+        tbody.innerHTML = items
+            .map((bill) => `
+                <tr>
+                    <td><strong>${escapeHtml(bill.utility_type)}</strong></td>
+                    <td>${escapeHtml(bill.property_name)} / ${escapeHtml(bill.unit_number)}</td>
+                    <td>${escapeHtml(bill.tenant_name)}</td>
+                    <td>${escapeHtml(bill.billing_month)}</td>
+                    <td>${Number(bill.previous_reading).toLocaleString("en-US")} &rarr; ${Number(bill.current_reading).toLocaleString("en-US")}</td>
+                    <td>${Number(bill.consumption).toLocaleString("en-US")}</td>
+                    <td>${formatCurrency(bill.rate_per_unit)}</td>
+                    <td><strong>${formatCurrency(bill.amount)}</strong></td>
+                    <td>
+                        ${statusBadge(bill.status)}
+                        ${bill.status === "Paid" ? `<br><small>${escapeHtml(bill.method || "Recorded")} · ${escapeHtml(bill.payment_date || "")}</small>` : ""}
+                    </td>
+                    <td>
+                        <div class="action-btns">
+                            ${
+                                isTenantUser()
+                                    ? `<span class="empty-msg">View only</span>`
+                                    : `
+                                        ${bill.status === "Pending" ? `<button class="btn-sm btn-success" data-action="mark-utility-paid" data-id="${bill.id}">Mark Paid</button>` : ""}
+                                        <button class="btn-sm btn-edit" data-action="edit-utility" data-id="${bill.id}">Edit</button>
+                                        <button class="btn-sm btn-danger" data-action="delete-utility" data-id="${bill.id}">Delete</button>
+                                      `
+                            }
+                        </div>
+                    </td>
+                </tr>
+            `)
             .join("");
     }
 
@@ -1080,6 +1215,64 @@ document.addEventListener("DOMContentLoaded", function () {
         });
     }
 
+    function openUtilityModal(existing = null) {
+        const tenants = tenantOptions();
+        const props = propertyOptions();
+        const currentMonth = new Date().toLocaleString("en-US", { month: "long", year: "numeric" });
+
+        openModal({
+            title: existing ? "Edit Utility Bill" : "Add Utility Bill",
+            initialData: existing || {
+                property_name: props[0] || "",
+                tenant_name: tenants[0] || "",
+                utility_type: "Electricity",
+                billing_month: currentMonth,
+                previous_reading: 0,
+                current_reading: 0,
+                rate_per_unit: 0,
+                status: "Pending",
+                method: "",
+            },
+            submitLabel: existing ? "Update Utility Bill" : "Save Utility Bill",
+            fields: [
+                props.length
+                    ? { name: "property_name", label: "Property", type: "select", options: props, required: true }
+                    : { name: "property_name", label: "Property", required: true },
+                { name: "unit_number", label: "Unit / Flat No.", placeholder: "e.g. A-201", required: true },
+                tenants.length
+                    ? { name: "tenant_name", label: "Tenant", type: "select", options: tenants, required: true }
+                    : { name: "tenant_name", label: "Tenant Name", required: true },
+                { name: "utility_type", label: "Utility Type", type: "select", options: ["Electricity", "Water", "Gas", "Internet", "Other"], required: true },
+                { name: "billing_month", label: "Billing Month", placeholder: "December 2026", required: true },
+                { name: "previous_reading", label: "Previous Meter Reading", type: "number", min: 0, step: "any", required: true },
+                { name: "current_reading", label: "Current Meter Reading", type: "number", min: 0, step: "any", required: true },
+                { name: "rate_per_unit", label: "Rate per Unit (Tk)", type: "number", min: 0, step: "any", required: true },
+                { name: "status", label: "Payment Status", type: "select", options: ["Pending", "Paid"] },
+                { name: "method", label: "Payment Method", type: "select", options: [
+                    { value: "", label: "Not recorded" },
+                    "Cash",
+                    "bKash",
+                    "Nagad",
+                    "Bank Transfer",
+                ] },
+                { name: "payment_date", label: "Payment Date", type: "date" },
+            ],
+            onSubmit: async (data) => {
+                data.previous_reading = Number(data.previous_reading);
+                data.current_reading = Number(data.current_reading);
+                data.rate_per_unit = Number(data.rate_per_unit);
+                if (existing) {
+                    await apiRequest(`/utilities/${existing.id}`, { method: "PUT", body: data });
+                    showToast("Utility bill updated.");
+                } else {
+                    await apiRequest("/utilities", { method: "POST", body: data });
+                    showToast("Utility bill recorded.");
+                }
+                await refreshAllData();
+            },
+        });
+    }
+
     function openMaintenanceModal(existing = null) {
         const props = propertyOptions();
         const tenants = ["", ...tenantOptions()];
@@ -1209,12 +1402,14 @@ document.addEventListener("DOMContentLoaded", function () {
     document.getElementById("addTenantBtn").addEventListener("click", () => openTenantModal());
     document.getElementById("addTenancyBtn").addEventListener("click", () => openTenancyModal());
     document.getElementById("addPaymentBtn").addEventListener("click", () => openPaymentModal());
+    document.getElementById("addUtilityBillBtn").addEventListener("click", () => openUtilityModal());
     document.getElementById("addMaintenanceBtn").addEventListener("click", () => openMaintenanceModal());
     document.getElementById("addStaffBtn").addEventListener("click", () => openStaffModal());
     document.getElementById("addNoticeBtn").addEventListener("click", () => openNoticeModal());
 
     document.getElementById("staffRoleFilter").addEventListener("change", renderStaff);
     document.getElementById("staffStatusFilter").addEventListener("change", renderStaff);
+    document.getElementById("utilityTypeFilter").addEventListener("change", renderUtilities);
 
     // ======================================
     // DELEGATED TABLE / CARD ACTIONS
@@ -1280,6 +1475,27 @@ document.addEventListener("DOMContentLoaded", function () {
                     if (!confirm("Delete this payment record?")) return;
                     await apiRequest(`/payments/${id}`, { method: "DELETE" });
                     showToast("Payment deleted.");
+                    await refreshAllData();
+                    break;
+                }
+                case "mark-utility-paid": {
+                    await apiRequest(`/utilities/${id}`, {
+                        method: "PUT",
+                        body: { status: "Paid", payment_date: new Date().toISOString().slice(0, 10) },
+                    });
+                    showToast("Utility bill marked as Paid.");
+                    await refreshAllData();
+                    break;
+                }
+                case "edit-utility": {
+                    const item = state.utilities.find((bill) => bill.id === id);
+                    if (item) openUtilityModal(item);
+                    break;
+                }
+                case "delete-utility": {
+                    if (!confirm("Delete this utility bill?")) return;
+                    await apiRequest(`/utilities/${id}`, { method: "DELETE" });
+                    showToast("Utility bill deleted.");
                     await refreshAllData();
                     break;
                 }
