@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TenantHub — Property Management System</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <!-- LOGIN PAGE -->
+    <section id="loginPage" class="login-page">
+        <div class="login-card">
+            <h1>TenantHub</h1>
+            <p>PROPERTY MANAGEMENT SYSTEM</p>
+
+            <div class="login-tabs" role="tablist">
+                <button type="button" class="login-tab active" data-login-tab="admin">Administrator</button>
+                <button type="button" class="login-tab" data-login-tab="tenant">Tenant</button>
+            </div>
+
+            <!-- ADMINISTRATOR LOGIN FORM -->
+            <div id="adminLoginPanel" class="login-panel">
+                <h2>Administrator Sign In</h2>
+                <p>Sign in to manage properties, tenants, staff, and finances</p>
+
+                <form id="adminLoginForm">
+                    <label for="adminEmail">Administrator Email</label>
+                    <input type="email" id="adminEmail" placeholder="sanr2001@gmail.com" required>
+
+                    <label for="adminPassword">Password</label>
+                    <input type="password" id="adminPassword" placeholder="Enter password" required>
+
+                    <button type="submit" class="primary-btn">
+                        Sign In as Administrator
+                    </button>
+                </form>
+
+                <p class="login-note">
+                    Restricted to authorized administrator credentials only.
+                </p>
+            </div>
+
+            <!-- TENANT LOGIN FORM -->
+            <div id="tenantLoginPanel" class="login-panel hidden">
+                <h2>Tenant Portal Sign In</h2>
+                <p>Sign in to view notices and submit maintenance requests</p>
+
+                <form id="tenantLoginForm">
+                    <label for="tenantEmail">Tenant Email</label>
+                    <input type="email" id="tenantEmail" placeholder="rahim@example.com" required>
+
+                    <label for="tenantPassword">Password</label>
+                    <input type="password" id="tenantPassword" placeholder="Enter password" required>
+
+                    <button type="submit" class="primary-btn">
+                        Sign In as Tenant
+                    </button>
+                </form>
+
+                <p class="login-note">
+                    Registered tenants only (e.g. rahim@example.com / tenant123). New tenants get access when added by the Administrator.
+                </p>
+            </div>
+        </div>
+    </section>
+
+
+    <!-- MAIN APPLICATION -->
+    <div id="app" class="app-container hidden">
+
+        <!-- SIDEBAR -->
+        <aside class="sidebar">
+
+            <div class="logo">
+                <h2>TenantHub</h2>
+                <p>PROPERTY MANAGEMENT</p>
+            </div>
+
+            <nav class="navigation">
+
+                <button class="nav-link active" data-page="dashboard">
+                    <span>▦</span> Dashboard
+                </button>
+
+                <button class="nav-link" data-page="properties">
+                    <span>⌂</span> Properties
+                </button>
+
+                <button class="nav-link" data-page="tenants">
+                    <span>♙</span> Tenants
+                </button>
+
+                <button class="nav-link" data-page="tenancies">
+                    <span>▤</span> Tenancies
+                </button>
+
+                <button class="nav-link" data-page="payments">
+                    <span>৳</span> Payments
+                </button>
+
+                <button class="nav-link" data-page="maintenance">
+                    <span>⚒</span> Maintenance
+                </button>
+
+                <button class="nav-link" data-page="staff">
+                    <span>🛠</span> Staff &amp; Tech
+                </button>
+
+                <button class="nav-link" data-page="notices">
+                    <span>▧</span> Notices
+                </button>
+
+            </nav>
+
+            <div class="sidebar-footer">
+                <div class="owner-info">
+                    <div class="avatar" id="sidebarAvatar">O</div>
+                    <div>
+                        <strong id="sidebarUserName">Property Owner</strong>
+                        <small id="sidebarUserRole">Administrator</small>
+                    </div>
+                </div>
+
+                <button id="logoutBtn" class="logout-btn">
+                    ↪ Logout
+                </button>
+            </div>
+
+        </aside>
+
+
+        <!-- MAIN CONTENT -->
+        <main class="main-content">
+
+            <!-- TOPBAR -->
+            <header class="topbar">
+
+                <div>
+                    <h3 id="topbarTitle">Dashboard</h3>
+                </div>
+
+                <div class="topbar-right">
+                    <input type="text" id="globalSearch" placeholder="Search current view...">
+                    <div class="avatar" id="topbarAvatar">O</div>
+                </div>
+
+            </header>
+
+
+            <!-- DASHBOARD -->
+            <section class="page active" id="dashboard">
+
+                <div class="page-heading">
+                    <div>
+                        <h1>Dashboard</h1>
+                        <p>Welcome back! Here's your property overview.</p>
+                    </div>
+                    <button class="primary-btn" id="dashRecordPaymentBtn">
+                        + Record Payment
+                    </button>
+                </div>
+
+                <div class="dashboard-cards">
+
+                    <div class="stat-card">
+                        <p>Total Properties</p>
+                        <h2 id="statTotalProperties">0</h2>
+                        <small>Registered properties</small>
+                    </div>
+
+                    <div class="stat-card">
+                        <p>Total Tenants</p>
+                        <h2 id="statTotalTenants">0</h2>
+                        <small>Active tenants</small>
+                    </div>
+
+                    <div class="stat-card">
+                        <p>Rent Collected</p>
+                        <h2 id="statRentCollected">Tk 0</h2>
+                        <small>Paid payments</small>
+                    </div>
+
+                    <div class="stat-card">
+                        <p>Outstanding Rent</p>
+                        <h2 id="statOutstandingRent">Tk 0</h2>
+                        <small>Pending payments</small>
+                    </div>
+
+                </div>
+
+                <div class="dashboard-secondary-grid">
+                    <div class="content-card">
+                        <h2>Recent Activities</h2>
+                        <div id="recentActivitiesList" class="activity-list">
+                            <p class="empty-msg">Loading activities...</p>
+                        </div>
+                    </div>
+
+                    <div class="content-card">
+                        <h2>Operations Summary</h2>
+                        <div class="ops-summary">
+                            <div class="ops-item">
+                                <span>Open Maintenance Requests</span>
+                                <strong id="statOpenMaintenance">0</strong>
+                            </div>
+                            <div class="ops-item">
+                                <span>Available Staff &amp; Technicians</span>
+                                <strong id="statAvailableStaff">0</strong>
+                            </div>
+                            <div class="ops-item">
+                                <span>Total Staff &amp; Technicians</span>
+                                <strong id="statTotalStaffDash">0</strong>
+                            </div>
+                        </div>
+                        <div class="quick-links">
+                            <button class="secondary-btn" data-go="maintenance">View Maintenance</button>
+                            <button class="secondary-btn" data-go="staff">Manage Staff &amp; Tech</button>
+                        </div>
+                    </div>
+                </div>
+
+            </section>
+
+
+            <!-- PROPERTIES -->
+            <section class="page" id="properties">
+
+                <div class="page-heading">
+                    <div>
+                        <h1>Properties</h1>
+                        <p>Manage your buildings and rental units.</p>
+                    </div>
+                    <button class="primary-btn" id="addPropertyBtn">+ Add Property</button>
+                </div>
+
+                <div class="content-card">
+                    <h2>My Properties</h2>
+
+                    <div class="table-wrapper">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Property Name</th>
+                                    <th>Location</th>
+                                    <th>Total Units</th>
+                                    <th>Status</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="propertiesTableBody">
+                                <tr><td colspan="5">Loading properties...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+            </section>
+
+
+            <!-- TENANTS -->
+            <section class="page" id="tenants">
+
+                <div class="page-heading">
+                    <div>
+                        <h1>Tenants</h1>
+                        <p>Manage your tenant information.</p>
+                    </div>
+                    <button class="primary-btn" id="addTenantBtn">+ Add Tenant</button>
+                </div>
+
+                <div class="content-card">
+                    <h2>Tenant List</h2>
+
+                    <div class="table-wrapper">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Name</th>
+                                    <th>Phone</th>
+                                    <th>Property</th>
+                                    <th>Monthly Rent</th>
+                                    <th>Status</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tenantsTableBody">
+                                <tr><td colspan="6">Loading tenants...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+            </section>
+
+
+            <!-- TENANCIES -->
+            <section class="page" id="tenancies">
+
+                <div class="page-heading">
+                    <div>
+                        <h1>Tenancies</h1>
+                        <p>Manage rental agreements and tenancy periods.</p>
+                    </div>
+                    <button class="primary-btn" id="addTenancyBtn">+ New Tenancy</button>
+                </div>
+
+                <div class="content-card">
+                    <h2>Tenancy Records</h2>
+                    <div class="table-wrapper">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Tenant</th>
+                                    <th>Property</th>
+                                    <th>Unit</th>
+                                    <th>Period</th>
+                                    <th>Monthly Rent</th>
+                                    <th>Status</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tenanciesTableBody">
+                                <tr><td colspan="7">Loading tenancies...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+            </section>
+
+
+            <!-- PAYMENTS -->
+            <section class="page" id="payments">
+
+                <div class="page-heading">
+                    <div>
+                        <h1>Payments</h1>
+                        <p>Track rent payments and outstanding balances.</p>
+                    </div>
+                    <button class="primary-btn" id="addPaymentBtn">+ Record Payment</button>
+                </div>
+
+                <div class="dashboard-cards two-col">
+                    <div class="stat-card">
+                        <p>Total Collected</p>
+                        <h2 id="payStatCollected">Tk 0</h2>
+                        <small>Completed payments</small>
+                    </div>
+
+                    <div class="stat-card">
+                        <p>Pending</p>
+                        <h2 id="payStatPending">Tk 0</h2>
+                        <small>Awaiting payment</small>
+                    </div>
+                </div>
+
+                <div class="content-card">
+                    <h2>Payment History</h2>
+                    <div class="table-wrapper">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Tenant</th>
+                                    <th>Property</th>
+                                    <th>Month</th>
+                                    <th>Amount</th>
+                                    <th>Method</th>
+                                    <th>Date</th>
+                                    <th>Status</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="paymentsTableBody">
+                                <tr><td colspan="8">Loading payments...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+            </section>
+
+
+            <!-- MAINTENANCE -->
+            <section class="page" id="maintenance">
+
+                <div class="page-heading">
+                    <div>
+                        <h1>Maintenance</h1>
+                        <p>Manage tenant maintenance requests and assign technicians.</p>
+                    </div>
+                    <button class="primary-btn" id="addMaintenanceBtn">+ Add Request</button>
+                </div>
+
+                <div class="content-card">
+                    <h2>Maintenance Requests</h2>
+                    <div class="table-wrapper">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Issue</th>
+                                    <th>Property / Unit</th>
+                                    <th>Tenant</th>
+                                    <th>Priority</th>
+                                    <th>Assigned Staff / Tech</th>
+                                    <th>Status</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="maintenanceTableBody">
+                                <tr><td colspan="7">Loading maintenance requests...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+            </section>
+
+
+            <!-- STAFF & TECHNICIANS -->
+            <section class="page" id="staff">
+
+                <div class="page-heading">
+                    <div>
+                        <h1>Staff &amp; Technicians</h1>
+                        <p>Manage maintenance technicians, caretakers, and property staff.</p>
+                    </div>
+                    <button class="primary-btn" id="addStaffBtn">+ Add Staff / Tech</button>
+                </div>
+
+                <div class="dashboard-cards">
+                    <div class="stat-card">
+                        <p>Total Team</p>
+                        <h2 id="staffStatTotal">0</h2>
+                        <small>Staff &amp; technicians</small>
+                    </div>
+
+                    <div class="stat-card">
+                        <p>Available</p>
+                        <h2 id="staffStatAvailable">0</h2>
+                        <small>Ready for assignment</small>
+                    </div>
+
+                    <div class="stat-card">
+                        <p>Busy / On Leave</p>
+                        <h2 id="staffStatBusy">0</h2>
+                        <small>Currently occupied or away</small>
+                    </div>
+
+                    <div class="stat-card">
+                        <p>Active Tasks</p>
+                        <h2 id="staffStatTasks">0</h2>
+                        <small>Assigned open tickets</small>
+                    </div>
+                </div>
+
+                <div class="content-card">
+                    <div class="card-header-row">
+                        <h2>Staff &amp; Technician Directory</h2>
+                        <div class="filter-bar">
+                            <select id="staffRoleFilter">
+                                <option value="ALL">All Roles</option>
+                                <option value="Technician">Technicians</option>
+                                <option value="Staff">Staff</option>
+                            </select>
+                            <select id="staffStatusFilter">
+                                <option value="ALL">All Statuses</option>
+                                <option value="Available">Available</option>
+                                <option value="Busy">Busy</option>
+                                <option value="On Leave">On Leave</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="table-wrapper">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Name</th>
+                                    <th>Role</th>
+                                    <th>Specialty</th>
+                                    <th>Phone</th>
+                                    <th>Assigned Property</th>
+                                    <th>Active Tasks</th>
+                                    <th>Status</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="staffTableBody">
+                                <tr><td colspan="8">Loading staff &amp; technicians...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+            </section>
+
+
+            <!-- NOTICES -->
+            <section class="page" id="notices">
+
+                <div class="page-heading">
+                    <div>
+                        <h1>Notices</h1>
+                        <p>Send announcements and updates to tenants.</p>
+                    </div>
+                    <button class="primary-btn" id="addNoticeBtn">+ Create Notice</button>
+                </div>
+
+                <div class="content-card">
+                    <h2>Announcements</h2>
+                    <div id="noticesList" class="notices-grid">
+                        <p class="empty-msg">Loading notices...</p>
+                    </div>
+                </div>
+
+            </section>
+
+        </main>
+    </div>
+
+    <!-- REUSABLE MODAL -->
+    <div id="appModal" class="modal-overlay hidden" role="dialog" aria-modal="true">
+        <div class="modal-box">
+            <div class="modal-header">
+                <h3 id="modalTitle">Modal</h3>
+                <button type="button" class="modal-close" id="modalCloseBtn" aria-label="Close">&times;</button>
+            </div>
+            <form id="modalForm" class="modal-form">
+                <div id="modalFields"></div>
+                <div class="modal-actions">
+                    <button type="button" class="secondary-btn" id="modalCancelBtn">Cancel</button>
+                    <button type="submit" class="primary-btn" id="modalSubmitBtn">Save</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- TOAST NOTIFICATIONS -->
+    <div id="toastContainer" class="toast-container"></div>
+
+    <script src="script.js"></script>
+</body>
+</html>
